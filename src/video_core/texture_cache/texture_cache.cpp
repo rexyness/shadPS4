@@ -199,6 +199,25 @@ static bool IsFluidCpuReadImage(const ImageInfo& info) {
     return enabled && !info.props.is_tiled && info.size.width == 64 && info.guest_address != 0;
 }
 
+// LBP3: the fluid images are copied without waiting for the GPU: the copy is recorded at the fence
+// and written to guest memory once the GPU has done it (DownloadImageMemory's deferred path). The
+// waiting copy (scheduler.Finish, the whole queue, twice a frame) cost 2.5-4 ms a frame at 4K with
+// frame generation, where the queue also holds frame generation's work (Night Before Christmas level
+// kit, perf/firegas.md); the fire sits in the same place either way (they're slow-changing fields:
+// the density summary and the wind). The fluid buffers still wait: copied late, the fire floats off.
+// LBP3_FLUID_IMG=wait: the waiting copy.
+static bool FluidImagesWait() {
+    static const bool wait = [] {
+        const char* v = std::getenv("LBP3_FLUID_IMG");
+        const bool on = v && std::string_view{v} == "wait";
+        if (on) {
+            std::fprintf(stderr, "[gpu] fluid images: copied waiting for the GPU (LBP3_FLUID_IMG=wait)\n");
+        }
+        return on;
+    }();
+    return wait;
+}
+
 void TextureCache::ProcessDownloadImages() {
     std::unique_lock lk{download_images_mutex};
     // Without readbackLinearImages the set holds only capture-target candidates (FindRenderTarget),
@@ -214,7 +233,8 @@ void TextureCache::ProcessDownloadImages() {
         if (True(slot_images[image_id].flags & ImageFlagBits::GpuModified)) {
             ++g_lbp3ImageReadbacks;
         }
-        DownloadImageMemory(image_id, true);
+        // A capture (the photos, level icons) still waits for every image it reads.
+        DownloadImageMemory(image_id, all || FluidImagesWait());
     }
     download_images.clear();
 }
