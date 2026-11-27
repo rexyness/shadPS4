@@ -18,4 +18,9 @@ void RegisterShaderMeta(const Shader::Info& info,
                         const Shader::StageSpecialization& spec, size_t perm_hash, size_t perm_idx);
 void RegisterShaderBinary(std::vector<u32>&& spv, u64 pgm_hash, size_t perm_idx);
 
+// LBP3 Recompiled: the cache's current format versions, for the shader refresh, which tells
+// stale entries by them (lbp3_shader_refresh.h).
+u32 Lbp3ShaderMetaVersion();
+u32 Lbp3ShaderBinaryVersion();
+
 } // namespace Vulkan

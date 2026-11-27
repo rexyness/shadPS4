@@ -29,7 +29,9 @@
 namespace {
 
 std::mutex submit_mutex{};
-u32 num_requests{};
+// LBP3 Recompiled: atomic, because the I/O worker takes it down without submit_mutex and
+// DataBase::WaitForWrites waits for it to reach 0 (a lost decrement would wait forever).
+std::atomic<u32> num_requests{};
 std::condition_variable_any request_cv{};
 std::queue<std::packaged_task<void()>> req_queue{};
 std::mutex m_request{};
@@ -47,14 +49,14 @@ void ProcessIO(const std::stop_token& stoken) {
     while (!stoken.stop_requested()) {
         {
             std::unique_lock lk{submit_mutex};
-            Common::CondvarWait(request_cv, lk, stoken, [&] { return num_requests; });
+            Common::CondvarWait(request_cv, lk, stoken, [&] { return num_requests.load() != 0; });
         }
 
         if (stoken.stop_requested()) {
             break;
         }
 
-        while (num_requests) {
+        while (num_requests.load() != 0) {
             std::packaged_task<void()> request{};
             {
                 std::scoped_lock lock{m_request};
@@ -142,6 +144,23 @@ std::filesystem::path DataBase::DriverCachePath() const {
         return std::filesystem::path{cache_path}.replace_extension(".vkcache");
     }
     return cache_path / "driver.vkcache";
+}
+
+void DataBase::WaitForWrites() {
+    // The I/O worker takes num_requests down once a request is written.
+    while (opened) {
+        {
+            std::scoped_lock lk{submit_mutex};
+            if (num_requests.load() == 0) {
+                return;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+}
+
+std::filesystem::path DataBase::FolderPath() const {
+    return EmulatorSettings.IsPipelineCacheArchived() ? std::filesystem::path{} : cache_path;
 }
 
 void DataBase::Close() {

@@ -58,6 +58,15 @@ public:
     // meaningful once Open() has run.
     [[nodiscard]] std::filesystem::path DriverCachePath() const;
 
+    // LBP3 Recompiled: waits until every Save queued so far is written, so a reader that goes to
+    // the files (ForEachBlob) sees them. The shader refresh rewrites stale entries just before
+    // the boot preload reads the cache (video_core/renderer_vulkan/lbp3_shader_refresh.h).
+    void WaitForWrites();
+
+    // LBP3 Recompiled: the folder of a folder cache (empty for an archived one). Only
+    // meaningful once Open() has run.
+    [[nodiscard]] std::filesystem::path FolderPath() const;
+
 private:
     std::jthread io_worker{};
     std::filesystem::path cache_path{};

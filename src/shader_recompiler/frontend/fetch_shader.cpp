@@ -6,6 +6,11 @@
 #include "shader_recompiler/frontend/decode.h"
 #include "shader_recompiler/frontend/fetch_shader.h"
 #include "shader_recompiler/frontend/opcodes.h"
+#include "shader_recompiler/lbp3_saved_state.h"
+
+namespace Shader::Lbp3SavedState {
+thread_local const State* g_state = nullptr;
+} // namespace Shader::Lbp3SavedState
 
 namespace Shader::Gcn {
 
@@ -43,6 +48,10 @@ const u32* GetFetchShaderCode(const Info& info, u32 sgpr_base) {
 bool ParseFetchShader(const Shader::Info& info, FetchShaderData& out_fetch_data) {
     if (!info.has_fetch_shader) {
         return false;
+    }
+    if (const auto* p = Lbp3SavedState::g_state; p && p->fetch) {
+        out_fetch_data = *p->fetch;
+        return true;
     }
 
     out_fetch_data.attributes.clear();

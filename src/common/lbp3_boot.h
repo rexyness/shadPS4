@@ -20,6 +20,8 @@ enum Phase : u32 {
     kReading = 2,     // reading the cached pipelines (done/total = keys)
     kBuilding = 3,    // building them on the worker threads (done/total = pipelines)
     kDone = 4,        // the preload is over (or there was no cache)
+    kRefreshing = 5,  // translating again what an update made stale (done/total = variants);
+                      // comes between kDriverCache and kReading
 };
 
 inline std::atomic<u32> g_phase{kNotStarted};

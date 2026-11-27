@@ -15,6 +15,7 @@
 #include "core/emulator_settings.h"
 #include "core/signals.h"
 #include "shader_recompiler/info.h"
+#include "shader_recompiler/lbp3_saved_state.h"
 #include "shader_recompiler/ir/ir_emitter.h"
 #include "shader_recompiler/ir/opcodes.h"
 #include "shader_recompiler/ir/passes/srt.h"
@@ -855,7 +856,11 @@ void FlattenExtendedUserdataPass(IR::Program& program) {
         SetFlatbufOffset(readconst, GetFlatbufOffset(original));
     }
 
-    program.info.RefreshFlatBuf();
+    if (const auto* p = Shader::Lbp3SavedState::g_state; p && p->flat_buf) {
+        program.info.flattened_ud_buf.assign(p->flat_buf->begin(), p->flat_buf->end());
+    } else {
+        program.info.RefreshFlatBuf();
+    }
 }
 
 } // namespace Shader::Optimization

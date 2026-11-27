@@ -8,6 +8,7 @@
 #include "shader_recompiler/frontend/fetch_shader.h"
 #include "shader_recompiler/frontend/translate/translate.h"
 #include "shader_recompiler/info.h"
+#include "shader_recompiler/lbp3_saved_state.h"
 #include "shader_recompiler/ir/attribute.h"
 #include "shader_recompiler/ir/condition.h"
 #include "shader_recompiler/ir/reg.h"
@@ -1195,7 +1196,10 @@ void Translator::EmitFetch(const GcnInst& inst) {
         IR::VectorReg dst_reg{attrib.dest_vgpr};
 
         // Read the V# of the attribute to figure out component number and type.
-        const auto buffer = attrib.GetSharp(info);
+        const auto* lbp3_saved = Lbp3SavedState::g_state;
+        const auto buffer = lbp3_saved && lbp3_saved->attribs
+                                ? lbp3_saved->attribs->at(semantic)
+                                : attrib.GetSharp(info);
         const auto values =
             ir.CompositeConstruct(ir.GetAttribute(attr, 0), ir.GetAttribute(attr, 1),
                                   ir.GetAttribute(attr, 2), ir.GetAttribute(attr, 3));

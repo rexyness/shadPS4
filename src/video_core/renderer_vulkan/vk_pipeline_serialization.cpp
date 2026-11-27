@@ -10,11 +10,13 @@
 #include <optional>
 #include <thread>
 #include "common/lbp3_boot.h"
+#include "common/lbp3_game_files.h"
 #include "common/serdes.h"
 #include "core/emulator_settings.h"
 #include "shader_recompiler/frontend/fetch_shader.h"
 #include "shader_recompiler/info.h"
 #include "video_core/cache_storage.h"
+#include "video_core/renderer_vulkan/lbp3_shader_refresh.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 #include "video_core/renderer_vulkan/vk_shader_util.h"
@@ -91,6 +93,14 @@ void RegisterShaderMeta(const Shader::Info& info,
 
     Storage::DataBase::Instance().Save(Storage::BlobType::ShaderMeta,
                                        fmt::format("{:#018x}", perm_hash), ar.TakeOff());
+}
+
+u32 Lbp3ShaderMetaVersion() {
+    return Serialization::ShaderMetaVersion;
+}
+
+u32 Lbp3ShaderBinaryVersion() {
+    return Serialization::ShaderBinaryVersion;
 }
 
 void RegisterShaderBinary(std::vector<u32>&& spv, u64 pgm_hash, size_t perm_idx) {
@@ -404,6 +414,11 @@ void PipelineCache::WarmUp() {
         Storage::DataBase::Instance().Close();
         return;
     }
+
+    // LBP3 Recompiled: after an update that changed shader translation, translate the stale
+    // entries again from the game's own shader code, so the preload below finds them current
+    // instead of every place freezing again on its next visit (lbp3_shader_refresh.h).
+    Lbp3ShaderRefresh::RunAndLog(profile, Lbp3GameFiles::Roots());
 
     u32 num_pipelines{};
     u32 num_total_pipelines{};

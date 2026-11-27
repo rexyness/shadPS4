@@ -5,6 +5,7 @@
 #include "common/div_ceil.h"
 #include "shader_recompiler/backend/spirv/spirv_emit_context.h"
 #include "shader_recompiler/frontend/fetch_shader.h"
+#include "shader_recompiler/lbp3_saved_state.h"
 #include "shader_recompiler/ir/attribute.h"
 #include "shader_recompiler/ir/microinstruction.h"
 #include "shader_recompiler/runtime_info.h"
@@ -342,7 +343,10 @@ void EmitContext::DefineInputs() {
         ASSERT(fetch_shader.attributes.size() <= IR::NumParams);
         for (u32 semantic = 0; semantic < fetch_shader.attributes.size(); ++semantic) {
             const auto& attrib = fetch_shader.attributes[semantic];
-            const auto sharp = attrib.GetSharp(info);
+            const auto* lbp3_saved = Lbp3SavedState::g_state;
+            const auto sharp = lbp3_saved && lbp3_saved->attribs
+                                   ? lbp3_saved->attribs->at(semantic)
+                                   : attrib.GetSharp(info);
             const Id type{GetAttributeType(*this, sharp.GetNumberFmt())[4]};
             Id id{DefineInput(type, semantic)};
             if (attrib.GetStepRate() != Gcn::VertexAttribute::InstanceIdType::None) {
